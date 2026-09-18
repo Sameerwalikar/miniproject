@@ -1,3 +1,5 @@
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -6,7 +8,7 @@
   --bg: #050608;
   --text-primary: #F4F2EC;
   --text-secondary: #8B8F98;
-  --accent: #E8C77E;
+  --accent: #800020;
   --hairline: #1B1D22;
 }
 
@@ -39,5 +41,45 @@ body {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+}
+
+@layer base {
+  :root,
+  .dark {
+    --background: #050608;
+    --foreground: #F4F2EC;
+    --card: #0A0B0E;
+    --card-foreground: #F4F2EC;
+    --popover: #0A0B0E;
+    --popover-foreground: #F4F2EC;
+    --border: #1B1D22;
+    --input: #1B1D22;
+    --muted: #14161B;
+    --muted-foreground: #8B8F98;
+    --primary: #800020;
+    --primary-foreground: #F4F2EC;
+    --secondary: #14161B;
+    --secondary-foreground: #F4F2EC;
+    --accent: #800020;
+    --accent-foreground: #F4F2EC;
+    --destructive: #ef4444;
+    --destructive-foreground: #F4F2EC;
+    --ring: #800020;
+    --chart-1: #800020;
+    --chart-2: #8B8F98;
+    --chart-3: #F4F2EC;
+    --chart-4: #A00028;
+    --chart-5: #6B7280;
+    --radius: 0.625rem;
+
+    --sidebar: #050608;
+    --sidebar-foreground: #F4F2EC;
+    --sidebar-primary: #800020;
+    --sidebar-primary-foreground: #F4F2EC;
+    --sidebar-accent: #14161B;
+    --sidebar-accent-foreground: #F4F2EC;
+    --sidebar-border: #1B1D22;
+    --sidebar-ring: #800020;
   }
 }
