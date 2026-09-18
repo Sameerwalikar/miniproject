@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { Space_Grotesk, Inter } from "next/font/google";
-import { Navbar } from "@/components/layout/navbar";
-import { Footer } from "@/components/ui/footer";
+import { SiteChrome } from "@/components/layout/site-chrome";
 import "./globals.css";
 
 const spaceGrotesk = Space_Grotesk({
@@ -28,11 +27,9 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={`${spaceGrotesk.variable} ${inter.variable}`}>
+    <html lang="en" className={`dark ${spaceGrotesk.variable} ${inter.variable}`}>
       <body className="min-h-screen bg-bg text-text-primary antialiased font-body selection:bg-[#1f2229] selection:text-text-primary flex flex-col justify-between">
-        <Navbar />
-        <div className="flex-1">{children}</div>
-        <Footer />
+        <SiteChrome>{children}</SiteChrome>
       </body>
     </html>
   );
