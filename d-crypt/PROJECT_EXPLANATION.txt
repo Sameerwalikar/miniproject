@@ -1,0 +1,1206 @@
+D-CRYPT PROJECT EXPLANATION
+============================
+
+Purpose of this file
+--------------------
+This document explains the secure dataset workflow in detail. It explains what the
+frontend does, what the backend does, how data moves between them, and what common
+React, TypeScript, Python, JSX, HTML, and Tailwind syntax means.
+
+The main workflow is:
+
+1. The user selects or drops a CSV/XLS/XLSX file.
+2. The frontend displays the selected file and a progress animation.
+3. The frontend sends the file to POST http://localhost:8000/upload.
+4. The backend reads the file header and returns the column names.
+5. The frontend displays the column names in a dropdown.
+6. The user selects a column and an operation: mask, hash, or drop.
+7. The frontend sends the file and the selected options to POST /redact.
+8. The backend changes the data and returns a generated CSV file.
+9. The browser downloads the returned file.
+
+============================================================
+PART 1: FRONTEND PAGE
+============================================================
+
+File:
+frontend/src/app/dashboard/secure-dataset/page.tsx
+
+This is a Next.js page. Because it is located at:
+
+app/dashboard/secure-dataset/page.tsx
+
+Next.js automatically exposes it at:
+
+/dashboard/secure-dataset
+
+------------------------------------------------------------
+1. Client component declaration
+------------------------------------------------------------
+
+"use client"
+
+Next.js supports server components and client components.
+
+A server component runs mainly on the server. A client component runs in the
+browser and can use browser APIs and interactive React features.
+
+This page must be a client component because it uses:
+
+- useState
+- fetch from the browser
+- File objects
+- window.URL
+- button and dropdown events
+
+Without this line, Next.js would reject the use of browser-only behavior here.
+
+------------------------------------------------------------
+2. Imports
+------------------------------------------------------------
+
+import { useState } from "react"
+
+Imports React's useState hook.
+
+A hook is a React function that gives a component extra behavior. useState gives
+the component a value that survives re-renders.
+
+import { Card, CardContent } from "@/components/ui/card"
+
+Imports two custom components from src/components/ui/card.tsx.
+
+The @/ alias normally points to the src directory. Therefore:
+
+@/components/ui/card
+
+means approximately:
+
+src/components/ui/card.tsx
+
+Card creates a panel. CardContent provides the inner content area.
+
+import { Button } from "@/components/ui/button"
+
+Imports the reusable button component.
+
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue
+} from "@/components/ui/select"
+
+These are pieces of the custom dropdown component:
+
+Select          Stores the dropdown state and behavior.
+SelectTrigger   The visible button the user clicks.
+SelectValue     The selected value or placeholder text.
+SelectContent   The popup menu.
+SelectItem      One option inside the menu.
+
+import { Input } from "@/components/ui/input"
+
+Imports the reusable text input used for a mask value.
+
+import FileUpload04 from "@/components/file-upload-04"
+
+Imports the custom file upload component.
+
+------------------------------------------------------------
+3. Component declaration
+------------------------------------------------------------
+
+export default function SecureDatasetPage() {
+
+function declares a function.
+
+SecureDatasetPage is a React component because it returns JSX.
+
+export default means this is the primary exported value from the file.
+Next.js renders this page automatically based on its folder location.
+
+------------------------------------------------------------
+4. React state
+------------------------------------------------------------
+
+const [columns, setColumns] = useState<string[]>([])
+
+This creates a state variable called columns and a function called setColumns.
+
+The type string[] means an array of strings.
+
+The initial value is an empty array because no file has been uploaded yet.
+
+Later it may contain:
+
+[
+  "SL.No.",
+  "Institute Roll Number",
+  "First Name (Mandatory)",
+  "Unnamed: 1"
+]
+
+The general pattern is:
+
+const [currentValue, setCurrentValue] = useState(initialValue)
+
+Reading currentValue gives the value. Calling setCurrentValue changes it.
+
+const [selectedColumn, setSelectedColumn] = useState<string>("")
+
+Stores the column chosen by the user.
+
+Initially it is an empty string. After selection it may be:
+
+"Email Address"
+
+const [redactionType, setRedactionType] = useState<string>("")
+
+Stores the requested operation:
+
+"mask"
+"hash"
+"drop"
+
+const [maskValue, setMaskValue] = useState<string>("")
+
+Stores the replacement text used by the mask operation. Example:
+
+***
+
+const [activeFile, setActiveFile] = useState<File | null>(null)
+
+Stores the browser File object.
+
+File | null means the value may be a File or may be null when no file exists.
+
+const [isUploading, setIsUploading] = useState(false)
+
+Stores whether the frontend is waiting for the backend to return column names.
+
+------------------------------------------------------------
+5. handleUpload
+------------------------------------------------------------
+
+const handleUpload = async (file: File) => {
+
+Defines an asynchronous function that receives a File.
+
+async allows the function to use await for network operations.
+
+if (!file) return
+
+This is a guard clause. If there is no file, stop immediately.
+
+setActiveFile(file)
+
+Stores the selected file so it can be sent again later to /redact.
+
+setColumns([])
+
+Clears old columns from a previous file.
+
+setSelectedColumn("")
+
+Clears the previous selected column.
+
+setIsUploading(true)
+
+Turns on the loading state. The page then displays:
+
+Reading file columns...
+
+const formData = new FormData()
+
+FormData is a browser object for sending files and form fields in an HTTP request.
+JSON is not normally used for uploading a File object directly.
+
+formData.append("file", file)
+
+Adds the file under the field name file.
+
+The name must match the backend parameter named file.
+
+const response = await fetch("http://localhost:8000/upload", {
+  method: "POST",
+  body: formData,
+})
+
+fetch sends an HTTP request.
+
+http://localhost:8000 is the backend server.
+/upload is the endpoint.
+POST means data is being sent to the server.
+body contains the uploaded file.
+await pauses this function until the response arrives.
+
+const data = await response.json()
+
+Reads the backend response as JSON and turns it into a JavaScript object.
+
+The expected response looks like:
+
+{
+  "status": "success",
+  "filename": "students.xlsx",
+  "columns": ["Name", "Email", "Unnamed: 1"]
+}
+
+if (data.status === "success" && Array.isArray(data.columns)) {
+
+Checks two conditions:
+
+1. The backend reported success.
+2. data.columns is actually an array.
+
+The === operator checks strict equality.
+
+setColumns(
+  data.columns.map((column: unknown, index: number) => {
+    const columnName = String(column ?? "").trim()
+    return columnName || `Unnamed Column ${index + 1}`
+  }),
+)
+
+map loops through every returned column.
+
+unknown means the value should not be trusted as a specific type yet.
+
+String(column ?? "") converts the value to text. The ?? operator uses an empty
+string if column is null or undefined.
+
+trim removes leading and trailing spaces.
+
+If a header is empty, the fallback becomes:
+
+Unnamed Column 1
+Unnamed Column 2
+
+Existing pandas-generated names such as Unnamed: 1 are not changed because they
+are already non-empty strings.
+
+} finally {
+  setIsUploading(false)
+}
+
+finally always runs after try, whether the request succeeds or fails.
+This guarantees that the loading message is removed.
+
+------------------------------------------------------------
+6. handleRedaction
+------------------------------------------------------------
+
+const handleRedaction = async () => {
+
+Runs when the user clicks the Get File button.
+
+if (!activeFile || !selectedColumn || !redactionType) return
+
+Stops if a required value is missing.
+
+The ! operator means NOT. Therefore !activeFile means there is no file.
+
+const formData = new FormData()
+formData.append("file", activeFile)
+formData.append("column", selectedColumn)
+formData.append("action", redactionType)
+
+Creates a multipart request containing:
+
+file       The original file.
+column     The selected column name.
+action     mask, hash, or drop.
+
+if (redactionType === "mask") {
+  formData.append("mask_value", maskValue)
+}
+
+Only the mask operation needs a mask value.
+
+const response = await fetch("http://localhost:8000/redact", {
+  method: "POST",
+  body: formData,
+})
+
+Sends the file and settings to the backend redaction endpoint.
+
+const blob = await response.blob()
+
+The response is a generated file, not JSON. A Blob is browser data representing
+a file or raw binary/text content.
+
+const url = window.URL.createObjectURL(blob)
+
+Creates a temporary browser URL for the generated file.
+
+const a = document.createElement("a")
+
+Creates an HTML anchor element in JavaScript.
+
+For example, it creates something similar to:
+
+<a></a>
+
+ a.href = url
+
+Points the anchor to the generated file.
+
+ a.download = `redacted_${activeFile.name.replace('.xlsx', '.csv')}`
+
+Sets the suggested download filename.
+
+Backticks create a template string. Text inside ${...} is evaluated.
+
+activeFile.name.replace('.xlsx', '.csv') changes an XLSX suffix to CSV.
+
+The replacement is not perfect for every extension. A file named students.xls
+would not have its extension changed by this exact expression.
+
+document.body.appendChild(a)
+a.click()
+a.remove()
+
+Adds the link to the page, clicks it programmatically, then removes it.
+This starts the browser download without requiring a visible link.
+
+window.URL.revokeObjectURL(url)
+
+Releases the temporary object URL from browser memory.
+
+------------------------------------------------------------
+7. handleReset
+------------------------------------------------------------
+
+const handleReset = () => {
+  setActiveFile(null)
+  setColumns([])
+  setSelectedColumn("")
+  setRedactionType("")
+  setMaskValue("")
+}
+
+Resets all page state when the user removes the file.
+
+------------------------------------------------------------
+8. JSX layout
+------------------------------------------------------------
+
+return (
+
+A React component returns JSX. JSX looks like HTML but is actually JavaScript
+syntax transformed into React element creation calls.
+
+<div className="...">
+
+A div is a generic HTML container.
+
+React uses className instead of class because class is a JavaScript keyword.
+
+The Tailwind classes mean:
+
+flex              Use CSS flexbox.
+flex-col          Arrange children vertically.
+items-center      Center children horizontally.
+justify-center    Center children vertically.
+space-y-6         Add vertical space between children.
+min-h-[60vh]      Minimum height is 60 percent of the viewport height.
+
+<Card>
+
+Card is a custom component, not a native HTML tag.
+
+<CardContent>
+
+CardContent is another custom component for internal spacing.
+
+<FileUpload04 onFileSelect={handleUpload} onReset={handleReset} />
+
+Passes two functions to the child component.
+
+When the child calls onFileSelect(file), it actually runs handleUpload(file) in
+the parent.
+
+This is called passing a callback prop from parent to child.
+
+{isUploading && (
+  <p>Reading file columns...</p>
+)}
+
+This is conditional rendering.
+
+The && operator means: render the paragraph only if isUploading is true.
+
+p is an HTML paragraph element. It is normally used for short text.
+
+{columns.length > 0 && !isUploading && (
+
+The controls appear only if:
+
+- columns.length is greater than zero.
+- isUploading is false.
+
+------------------------------------------------------------
+9. Select dropdown
+------------------------------------------------------------
+
+<Select
+  onValueChange={(val) => setSelectedColumn(val ?? "")}
+  value={selectedColumn || undefined}
+>
+
+This is a controlled component.
+
+React owns the current value through selectedColumn.
+
+onValueChange runs when the user selects an option.
+
+(val) => setSelectedColumn(val ?? "") is an arrow function.
+
+The ?? operator converts null into an empty string.
+
+<SelectTrigger>
+
+The visible button for the dropdown.
+
+<SelectValue placeholder="Select column to redact" />
+
+Shows the placeholder when there is no selected value. Otherwise it shows the
+selected column.
+
+<SelectContent>
+
+The popup list shown after clicking the trigger.
+
+<SelectItem key={`${col}-${index}`} value={col}>
+  {col}
+</SelectItem>
+
+Creates one dropdown item for each column.
+
+key helps React track list items efficiently.
+
+value is the value returned when the item is selected.
+
+{col} inserts the JavaScript value into the visible JSX.
+
+The second dropdown works the same way but stores mask, hash, or drop.
+
+------------------------------------------------------------
+10. Mask input and button
+------------------------------------------------------------
+
+{redactionType === "mask" && (
+  <Input
+    placeholder="Enter mask value (e.g., ***)"
+    value={maskValue}
+    onChange={(e) => setMaskValue(e.target.value)}
+  />
+)}
+
+The input is only rendered when redactionType equals mask.
+
+value makes it controlled by React.
+
+onChange runs whenever the user types.
+
+e.target.value reads the text currently inside the input.
+
+<Button
+  disabled={
+    !selectedColumn ||
+    !redactionType ||
+    (redactionType === "mask" && !maskValue)
+  }
+  onClick={handleRedaction}
+>
+  Get File
+</Button>
+
+The button is disabled until the required values exist.
+
+onClick connects the button to handleRedaction.
+
+============================================================
+PART 2: FILE UPLOAD COMPONENT
+============================================================
+
+File:
+frontend/src/components/file-upload-04.tsx
+
+This component owns the file picker, drag/drop behavior, file preview, and fake
+progress display.
+
+------------------------------------------------------------
+1. Imports
+------------------------------------------------------------
+
+import { File, FileSpreadsheet, X } from 'lucide-react';
+
+Imports icon components.
+
+File is the generic file icon.
+FileSpreadsheet is the spreadsheet icon.
+X is used for the remove button.
+
+import { type ChangeEvent, type DragEvent, useRef, useState } from 'react';
+
+ChangeEvent and DragEvent are TypeScript types for browser events.
+useRef stores a reference to an HTML element.
+useState stores component state.
+
+import { toast } from 'sonner';
+
+toast.error displays a temporary error notification.
+
+------------------------------------------------------------
+2. Props
+------------------------------------------------------------
+
+export default function FileUpload04({
+  onFileSelect,
+  onReset,
+}: {
+  onFileSelect?: (file: File) => void;
+  onReset?: () => void;
+})
+
+The component receives two optional callback functions.
+
+? means the caller is allowed to omit them.
+
+------------------------------------------------------------
+3. Upload state
+------------------------------------------------------------
+
+const [uploadState, setUploadState] = useState<{
+  file: File | null;
+  progress: number;
+  uploading: boolean;
+}>({
+  file: null,
+  progress: 0,
+  uploading: false,
+});
+
+The state is one object with three properties.
+
+file       The selected browser file.
+progress   A number from 0 to 100.
+uploading  Whether the simulated upload is active.
+
+------------------------------------------------------------
+4. File input reference
+------------------------------------------------------------
+
+const fileInputRef = useRef<HTMLInputElement>(null);
+
+Stores a reference to the actual file input element so it can be cleared after
+resetting.
+
+------------------------------------------------------------
+5. File validation
+------------------------------------------------------------
+
+const validFileTypes = [
+  'text/csv',
+  'application/vnd.ms-excel',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+];
+
+These are MIME types for CSV, XLS, and XLSX.
+
+The visible HTML accept attribute also limits the file picker to these
+extensions, but the JavaScript MIME check is still needed.
+
+------------------------------------------------------------
+6. Selecting or dropping a file
+------------------------------------------------------------
+
+const handleFile = (file: File | undefined) => {
+  if (!file) return;
+
+  if (validFileTypes.includes(file.type)) {
+    setUploadState({ file, progress: 0, uploading: true });
+
+This validates the file and starts the progress state.
+
+const interval = setInterval(() => {
+
+Calls a function repeatedly.
+
+The current code increases progress by 5 every 200 milliseconds. This is a fake
+progress animation, not real network progress.
+
+When the value reaches 100:
+
+clearInterval(interval);
+onFileSelect?.(file);
+
+The interval stops and the parent page starts the actual /upload request.
+
+The optional chaining operator ?. calls the function only if it exists.
+
+If the file type is invalid:
+
+toast.error('Please upload a CSV, XLSX, or XLS file.');
+
+A visible error toast appears in the bottom-right corner.
+
+------------------------------------------------------------
+7. Native file input
+------------------------------------------------------------
+
+<input
+  accept=".csv, .xlsx, .xls"
+  className="sr-only"
+  type="file"
+  onChange={handleFileChange}
+/>
+
+input type=file opens the operating system file picker.
+
+accept filters the visible choices.
+
+sr-only visually hides the input while keeping it accessible.
+
+The label with htmlFor="file-upload-03" opens the hidden input when clicked.
+
+------------------------------------------------------------
+8. Drag and drop
+------------------------------------------------------------
+
+onDragOver={(e) => e.preventDefault()}
+
+Prevents the browser from handling the dragged file itself.
+
+onDrop={handleDrop}
+
+Runs handleDrop when a file is dropped onto the area.
+
+------------------------------------------------------------
+9. File preview
+------------------------------------------------------------
+
+{file && (
+  <Card>...</Card>
+)}
+
+The preview is rendered only when file is not null.
+
+The preview displays:
+
+- file.name
+- file size
+- file type icon
+- progress percentage
+- remove button
+
+formatFileSize converts bytes into readable units such as KB or MB.
+
+============================================================
+PART 3: SELECT UI COMPONENT
+============================================================
+
+File:
+frontend/src/components/ui/select.tsx
+
+This is a wrapper around @base-ui/react/select.
+It adds Tailwind styles and icons around the library components.
+
+const Select = SelectPrimitive.Root
+
+The exported Select is the underlying Base UI root component.
+
+SelectTrigger wraps the visible button and adds styling.
+
+SelectContent creates a portal popup so the menu can appear above other layout
+content without being clipped by a parent.
+
+SelectItem renders one option.
+
+SelectPrimitive.ItemText contains the option's visible text.
+
+The text classes:
+
+min-w-0              Allows flex shrinking.
+flex-1               Uses remaining available width.
+shrink                Allows the item to become smaller.
+overflow-hidden      Hides excess text.
+text-ellipsis        Shows an ellipsis when text is too long.
+whitespace-nowrap    Keeps the label on one line.
+
+The custom page adds:
+
+ring-0
+outline-none
+focus:outline-none
+focus:ring-0
+
+These remove the default focus ring that was appearing as a blue outline.
+
+============================================================
+PART 4: BACKEND
+============================================================
+
+Files:
+backend/app/main.py
+backend/app/config.py
+backend/app/modules/columExtraction.py
+
+Run command:
+
+uvicorn app.main:app --reload
+
+This means:
+
+app.main     Import backend/app/main.py.
+:app         Use the variable named app inside that module.
+--reload     Restart the server when files change.
+
+The backend normally runs at:
+
+http://localhost:8000
+
+------------------------------------------------------------
+1. Backend imports
+------------------------------------------------------------
+
+import pandas as pd
+
+Pandas reads and edits CSV and Excel data. pd is a short alias.
+
+import io
+
+io.BytesIO lets pandas read uploaded bytes as an in-memory file.
+io.StringIO lets pandas write output into memory.
+
+import hashlib
+
+Provides SHA-256 hashing for the hash operation.
+
+from fastapi import FastAPI, UploadFile, File, Form
+
+FastAPI creates the web server application.
+UploadFile represents an uploaded file.
+File declares a multipart file parameter.
+Form declares a normal multipart form field.
+
+from fastapi.responses import StreamingResponse
+
+Returns generated CSV content to the browser.
+
+from fastapi.middleware.cors import CORSMiddleware
+
+Allows the frontend at port 3000 to call the backend at port 8000.
+
+from app.modules.columExtraction import get_read_csv
+
+Imports the helper function that reads only column names.
+
+------------------------------------------------------------
+2. FastAPI application
+------------------------------------------------------------
+
+app = FastAPI(title="D-Crypt API", version="0.1.0")
+
+Creates the FastAPI application object.
+The title and version appear in API documentation.
+
+------------------------------------------------------------
+3. CORS middleware
+------------------------------------------------------------
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:3000"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+Middleware runs around requests.
+
+CORS means Cross-Origin Resource Sharing.
+A frontend on port 3000 and backend on port 8000 are different origins, so the
+backend must explicitly allow the frontend.
+
+The wildcard method and header settings allow all methods and headers during
+development.
+
+------------------------------------------------------------
+4. Allowed extensions
+------------------------------------------------------------
+
+allowed_files = (".csv", ".xlsx")
+
+This tuple is used when checking the uploaded filename.
+
+Notice that the frontend also accepts .xls, but the backend tuple currently does
+not contain .xls. These should be made consistent.
+
+------------------------------------------------------------
+5. Upload endpoint
+------------------------------------------------------------
+
+@app.post("/upload")
+async def handle_csv_upload(file: UploadFile = File(...)):
+
+The decorator registers a POST endpoint.
+
+The endpoint receives a required multipart field called file.
+
+if not file.filename.endswith(allowed_files):
+    return {"error": "invalid File Format"}
+
+Checks the file extension.
+
+file_content = await file.read()
+
+Reads the entire uploaded file as bytes.
+
+extractcolumn = get_read_csv(file_content, file.filename)
+
+Sends those bytes and the filename to the column extraction helper.
+
+return {
+    "status": "success",
+    "filename": file.filename,
+    "columns": extractcolumn
+}
+
+Returns JSON to the frontend.
+
+If an exception occurs:
+
+except Exception as e:
+    return {"status": "error", "message": str(e)}
+
+The exception is converted into a readable error string.
+A production API should normally also return an appropriate error status code.
+
+------------------------------------------------------------
+6. Column extraction helper
+------------------------------------------------------------
+
+File:
+backend/app/modules/columExtraction.py
+
+if filename.endswith('.csv'):
+    df = pd.read_csv(io.BytesIO(file_content), nrows=0)
+
+Reads a CSV from memory.
+
+nrows=0 means pandas reads the header but no data rows.
+
+elif filename.endswith('.xlsx'):
+    df = pd.read_excel(io.BytesIO(file_content), nrows=0)
+
+Reads the header row from an Excel file.
+
+return df.columns.tolist()
+
+Pandas stores column names in df.columns.
+tolist converts the pandas index into a normal Python list.
+
+Pandas generates names such as Unnamed: 1 for blank spreadsheet headers. The
+frontend preserves those names and gives truly empty values a fallback label.
+
+------------------------------------------------------------
+7. Redaction endpoint
+------------------------------------------------------------
+
+@app.post("/redact")
+async def redact_file(
+    file: UploadFile = File(...),
+    column: str = Form(...),
+    action: str = Form(...),
+    mask_value: str = Form("")
+):
+
+Receives:
+
+file        The original CSV or Excel file.
+column      The selected column name.
+action      drop, mask, or hash.
+mask_value  Replacement text used only by mask.
+
+content = await file.read()
+
+Reads the uploaded file into bytes.
+
+if file.filename.endswith('.csv'):
+    df = pd.read_csv(io.BytesIO(content))
+else:
+    df = pd.read_excel(io.BytesIO(content))
+
+Loads the whole dataset because it must be modified.
+
+if action == "drop":
+    df = df.drop(columns=[column])
+
+Removes the selected column.
+
+elif action == "mask":
+    df[column] = mask_value
+
+Replaces every cell in that column with one value.
+
+elif action == "hash":
+    df[column] = df[column].astype(str).apply(
+        lambda x: hashlib.sha256(x.encode()).hexdigest()
+    )
+
+Converts every value to a string, hashes it with SHA-256, and stores the hash in
+the same column.
+
+stream = io.StringIO()
+
+Creates an in-memory text file.
+
+ df.to_csv(stream, index=False)
+
+Writes the changed DataFrame as CSV.
+index=False prevents pandas from adding a numeric index column.
+
+response = StreamingResponse(
+    iter([stream.getvalue()]),
+    media_type="text/csv"
+)
+
+Creates a response containing the generated CSV text.
+
+response.headers["Content-Disposition"] = \
+    f"attachment; filename=redacted_{file.filename}.csv"
+
+Tells the browser that the response should be downloaded as a file.
+
+return response
+
+Sends the generated file to the frontend.
+
+============================================================
+PART 5: CONFIGURATION AND LAYOUT
+============================================================
+
+backend/app/config.py
+
+import os
+from pydantic import BaseModel
+
+Imports environment variable support and Pydantic validation.
+
+class Settings(BaseModel):
+    app_name: str = "D-Crypt API"
+    environment: str = os.getenv("ENVIRONMENT", "development")
+
+Defines configuration fields with defaults.
+
+settings = Settings()
+
+Creates the settings object. It is currently not imported by main.py, so it does
+not currently affect server behavior.
+
+frontend/src/app/layout.tsx
+
+This is the root layout for the whole Next.js application.
+It loads fonts, metadata, global CSS, and SiteChrome.
+
+frontend/src/app/dashboard/layout.tsx
+
+This wraps dashboard pages with the sidebar, breadcrumb header, and scrolling
+content area.
+
+The {children} value represents the currently active dashboard page.
+
+============================================================
+PART 6: IMPORTANT CURRENT ISSUES
+============================================================
+
+1. The progress bar is simulated.
+
+The setInterval increases progress every 200 milliseconds. It is not real upload
+progress. The actual network upload begins only after progress reaches 100.
+
+2. showDummy is unused.
+
+In file-upload-04.tsx:
+
+const [showDummy, setShowDummy] = useState(true);
+
+Neither value is read nor changed. It can be removed.
+
+3. uploading is no longer used.
+
+The component still extracts uploading here:
+
+const { file, progress, uploading } = uploadState;
+
+After removing the Upload button, uploading can be removed from this destructure.
+
+4. XLS mismatch.
+
+The frontend accepts .xls, but the backend allowed_files tuple accepts only .csv
+and .xlsx.
+
+5. Dependencies are incomplete.
+
+The backend imports pandas and Excel reading normally requires openpyxl, but the
+requirements files shown earlier do not list them. A clean environment should
+include pandas, openpyxl, and python-multipart.
+
+6. Case-sensitive extensions.
+
+file.filename.endswith('.csv') rejects FILE.CSV. A robust backend should convert
+the filename to lowercase before checking.
+
+7. Missing column validation.
+
+The backend assumes the requested column exists. If it does not, pandas raises an
+exception. The backend should check column membership before editing.
+
+8. Missing action validation.
+
+The backend should reject actions other than mask, hash, and drop.
+
+============================================================
+PART 7: SYNTAX CHEAT SHEET
+============================================================
+
+JavaScript and TypeScript:
+
+const x = 1
+Declares a value that cannot be reassigned.
+
+let x = 1
+Declares a value that can be reassigned.
+
+function name() {}
+Declares a function.
+
+const name = () => {}
+Declares an arrow function.
+
+async function name() {}
+Declares a function that can wait for promises.
+
+await request
+Waits for an asynchronous result.
+
+condition && <Component />
+Renders Component only if condition is true.
+
+condition ? a : b
+Returns a if condition is true, otherwise b.
+
+value ?? fallback
+Uses fallback only when value is null or undefined.
+
+value || fallback
+Uses fallback when value is falsy, including empty string, zero, false, null, or
+undefined.
+
+Python:
+
+def name():
+Defines a function.
+
+async def name():
+Defines an asynchronous function.
+
+if condition:
+Runs indented code only when condition is true.
+
+elif condition:
+Checks another condition if the previous if was false.
+
+else:
+Runs when previous conditions were false.
+
+try:
+    code
+except Exception as e:
+    error_code
+Runs code and catches errors.
+
+for item in items:
+Loops through items.
+
+lambda x: expression
+Defines a small anonymous function.
+
+HTML/JSX:
+
+div
+Generic container.
+
+h1
+Main page heading. A page normally has one primary h1.
+
+h2
+Major section heading.
+
+h3
+Smaller section heading. Your upload title currently uses h3.
+
+p
+Paragraph text.
+
+button
+Clickable action control.
+
+input
+User input control.
+
+form
+Groups controls that represent a form.
+
+label
+Text associated with an input. Clicking it can activate the input.
+
+className
+React's JSX version of HTML class.
+
+onClick
+Runs a function when clicked.
+
+onChange
+Runs a function when input text or selection changes.
+
+placeholder
+Text shown before the user enters a value.
+
+disabled
+Prevents interaction with a control.
+
+============================================================
+FINAL MENTAL MODEL
+============================================================
+
+React state answers: what does the interface currently remember?
+
+React events answer: what did the user just do?
+
+fetch answers: what request is being sent to the backend?
+
+FastAPI routes answer: which Python function handles the request?
+
+Pandas answers: how is the dataset read or changed?
+
+The frontend is responsible for display, user interaction, requests, and browser
+downloads.
+
+The backend is responsible for reading files, validating data, changing datasets,
+and returning results.
+
+Once you can trace one value through that path, you understand the application:
+
+selectedColumn
+    -> Select onValueChange
+    -> setSelectedColumn
+    -> FormData.append("column", selectedColumn)
+    -> FastAPI column: str
+    -> pandas df[column]
+    -> generated CSV response
+    -> browser download
