@@ -14,12 +14,14 @@ export default function SecureDatasetPage() {
   const [maskValue, setMaskValue] = useState<string>("")
   const [activeFile, setActiveFile] = useState<File | null>(null)
   const [isUploading, setIsUploading] = useState(false)
+  const [errorMessage, setErrorMessage] = useState<string | null>(null)
 
   const handleUpload = async (file: File) => {
     if (!file) return
     setActiveFile(file)
     setColumns([])
     setSelectedColumn("")
+    setErrorMessage(null)
     setIsUploading(true)
 
     try {
@@ -39,7 +41,12 @@ export default function SecureDatasetPage() {
             return columnName || `Unnamed Column ${index + 1}`
           }),
         )
+      } else if (data.error || data.message) {
+        setErrorMessage(data.error || data.message || "Something went wrong processing this file")
       }
+    } catch (err) {
+      console.error("Upload error:", err)
+      setErrorMessage("Something went wrong processing this file")
     } finally {
       setIsUploading(false)
     }
@@ -79,6 +86,7 @@ export default function SecureDatasetPage() {
     setSelectedColumn("")
     setRedactionType("")
     setMaskValue("")
+    setErrorMessage(null)
   }
 
   return (
@@ -88,6 +96,10 @@ export default function SecureDatasetPage() {
           <FileUpload04 onFileSelect={handleUpload} onReset={handleReset} />
         </CardContent>
       </Card>
+
+      {errorMessage && (
+        <p className="text-sm text-red-500">{errorMessage}</p>
+      )}
 
       {isUploading && (
         <p className="text-sm text-muted-foreground">Reading file columns...</p>
