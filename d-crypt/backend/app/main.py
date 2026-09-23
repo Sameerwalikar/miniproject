@@ -5,8 +5,11 @@ from fastapi import FastAPI, UploadFile, File, Form
 from fastapi.responses import StreamingResponse
 from fastapi.middleware.cors import CORSMiddleware
 from app.modules.columExtraction import get_read_csv
+from app.routers.prompts import router as prompts_router
 
 app = FastAPI(title="D-Crypt API", version="0.1.0")
+
+app.include_router(prompts_router, prefix="/api/v1/prompts", tags=["prompts"])
 
 app.add_middleware(
     CORSMiddleware,
