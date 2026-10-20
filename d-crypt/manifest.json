@@ -1,0 +1,24 @@
+{
+  "name": "D-Crypt",
+  "description": "Redact sensitive information from selected text",
+  "version": "1.0",
+  "manifest_version": 3,
+
+  "permissions": [
+    "contextMenus",
+    "activeTab",
+    "scripting"
+  ],
+
+  "host_permissions": [
+    "http://localhost:8000/*"
+  ],
+
+  "background": {
+    "service_worker": "background.js"
+  },
+
+  "action": {
+    "default_popup": "hello.html"
+  }
+}
