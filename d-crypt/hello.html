@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="utf-8">
+  <head>
+    <title>Extensions</title>
+    <style>
+      body {
+        width: 240px;
+        padding: 16px;
+        font-family: Arial, sans-serif;
+        background: #1a1a2e;
+        color: #e0e0e0;
+        margin: 0;
+      }
+
+      /* Title area */
+      .title {
+        text-align: center;
+        margin-bottom: 14px;
+      }
+      .title .icon {
+        font-size: 28px;
+        color: #ffd700;
+      }
+      .title h1 {
+        font-size: 18px;
+        margin: 4px 0 0 0;
+        color: #ffd700;
+      }
+
+      /* Instructions */
+      .steps {
+        font-size: 12px;
+        line-height: 1.8;
+        color: #b0b0b0;
+      }
+      .steps b {
+        color: #ffffff;
+      }
+      .step {
+        margin-bottom: 6px;
+      }
+      .step-number {
+        display: inline-block;
+        width: 18px;
+        height: 18px;
+        background: #ffd700;
+        color: #1a1a2e;
+        text-align: center;
+        border-radius: 50%;
+        font-size: 11px;
+        font-weight: bold;
+        line-height: 18px;
+        margin-right: 6px;
+      }
+
+      /* Divider line */
+      hr {
+        border: none;
+        border-top: 1px solid #333;
+        margin: 12px 0;
+      }
+
+      /* Bottom status */
+      .status {
+        text-align: center;
+        font-size: 11px;
+        color: #888;
+      }
+    </style>
+  </head>
+  <body>
+
+    <!-- Title with asterisk icon -->
+    <div class="title">
+      <div class="icon">✱</div>
+      <h1>D-Crypt</h1>
+    </div>
+
+    <!-- Step by step instructions -->
+    <div class="steps">
+      <div class="step">
+        <span class="step-number">1</span>
+        <b>Select</b> any text on a page
+      </div>
+      <div class="step">
+        <span class="step-number">2</span>
+        <b>Right-click</b> the selection
+      </div>
+      <div class="step">
+        <span class="step-number">3</span>
+        Click <b>"✱ D-Crypt: Redact"</b>
+      </div>
+    </div>
+
+    <hr>
+
+    <div class="status">
+      Sensitive data will be redacted ✱
+    </div>
+
+  </body>
+</html>
