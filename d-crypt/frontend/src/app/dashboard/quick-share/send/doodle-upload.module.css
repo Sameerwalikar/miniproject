@@ -1,0 +1,316 @@
+/* --- Doodle Upload Component Styles (Matched to Website Dark & Red Theme) --- */
+.doodleUploadContainer {
+  --ink-color: #050608;
+  --zone-bg: #0A0B0E;
+  --paper-line: #181A20;
+  --border-ink: #1B1D22;
+
+  --folder-back: #fca311; /* Rich Amber (Kept Yellow) */
+  --folder-front: #ffd166; /* Warm Sunflower Yellow (Kept Yellow) */
+
+  --btn-default: #14161B;
+  --btn-hover: #800020; /* RED on hover as requested, NOT purple */
+
+  --paper-file: #F4F2EC;
+
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  max-width: 320px;
+  height: 290px;
+  margin: 0 auto;
+  padding: 24px;
+  cursor: pointer;
+
+  /* Lined Paper Background in dark mode */
+  background:
+    linear-gradient(var(--zone-bg) 20px, transparent 20px) 0 0 / 100% 24px,
+    linear-gradient(var(--paper-line) 2px, transparent 2px) 0 20px / 100% 24px
+      var(--zone-bg);
+
+  border: 3px dashed var(--border-ink);
+  border-radius: 255px 15px 225px 15px / 15px 225px 15px 255px;
+  box-shadow: 6px 6px 0 rgba(0, 0, 0, 0.45);
+
+  transition:
+    transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1),
+    border-color 0.3s ease,
+    box-shadow 0.4s ease;
+  filter: url(#doodle-jitter);
+}
+
+.hiddenFileInput {
+  display: none;
+}
+
+/* --- FOLDER LAYERS --- */
+.doodleFolder {
+  position: relative;
+  width: 130px;
+  height: 100px;
+  margin-bottom: 24px;
+  animation: doodleFloat 3.5s infinite ease-in-out;
+  z-index: 2;
+}
+
+.folderBack {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 85px;
+  background: var(--folder-back);
+  border: 3px solid var(--ink-color);
+  border-radius: 10px 255px 15px 225px / 255px 10px 225px 15px;
+  box-shadow: inset 0 0 12px rgba(0, 0, 0, 0.25);
+  z-index: 1;
+}
+
+.folderTab {
+  position: absolute;
+  top: -15px;
+  left: 10px;
+  width: 45px;
+  height: 20px;
+  background: var(--folder-back);
+  border: 3px solid var(--ink-color);
+  border-bottom: none;
+  border-radius: 10px 15px 0 0 / 255px 255px 0 0;
+}
+
+.folderFront {
+  position: absolute;
+  bottom: -2px;
+  left: -4px;
+  width: calc(100% + 8px);
+  height: 70px;
+  background: var(--folder-front);
+  border: 3px solid var(--ink-color);
+  border-radius: 255px 15px 225px 15px / 15px 225px 15px 255px;
+  box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.35);
+  z-index: 3;
+  transform-origin: bottom center;
+  transition:
+    transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1),
+    background 0.3s ease;
+}
+
+.folderSmile {
+  position: absolute;
+  bottom: 15px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 30px;
+  height: 30px;
+  color: var(--ink-color);
+}
+
+/* --- PAPERS --- */
+.doodlePapers {
+  position: absolute;
+  bottom: 10px;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 2;
+}
+
+.paper {
+  position: absolute;
+  bottom: 10px;
+  width: 55px;
+  height: 70px;
+  background: var(--paper-file);
+  border: 2px solid var(--ink-color);
+  border-radius: 4px;
+  transition: transform 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+  padding: 8px;
+  box-shadow: 2px 2px 0 rgba(0, 0, 0, 0.25);
+}
+
+.file1 {
+  left: 15px;
+  transform: rotate(-5deg) translateY(0);
+}
+
+.file2 {
+  right: 15px;
+  transform: rotate(5deg) translateY(0);
+}
+
+.scribbleLine {
+  height: 4px;
+  background: var(--ink-color);
+  margin-bottom: 6px;
+  border-radius: 2px;
+  width: 100%;
+  opacity: 0.8;
+}
+
+.scribbleLineShort {
+  width: 60%;
+}
+
+.doodleImageIcon {
+  width: 100%;
+  height: 100%;
+  color: var(--ink-color);
+  opacity: 0.8;
+}
+
+/* --- THE NEW BUTTON --- */
+.doodleBtn {
+  background: var(--btn-default);
+  border: 3px solid var(--border-ink);
+  padding: 10px 24px;
+  border-radius: 15px 255px 15px 225px / 255px 15px 225px 15px;
+  box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.6);
+  transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+  z-index: 3;
+}
+
+.btnText {
+  font-family: var(--font-space-grotesk), "Permanent Marker", cursive, sans-serif;
+  font-size: 15px;
+  font-weight: 700;
+  color: #F4F2EC;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  text-shadow: 1px 1px 0 #050608;
+  transition: all 0.3s ease;
+}
+
+/* --- DECORATIONS --- */
+.doodleDecor {
+  position: absolute;
+  z-index: 5;
+  pointer-events: none;
+  opacity: 0;
+  color: #800020;
+  transition:
+    transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275),
+    opacity 0.3s ease;
+}
+
+.sparkle1 {
+  width: 24px;
+  top: 25px;
+  right: 35px;
+  transform: scale(0) rotate(0deg);
+}
+
+.star1 {
+  width: 28px;
+  top: 45px;
+  left: 25px;
+  transform: scale(0) rotate(0deg);
+}
+
+.doodlePaperclip {
+  position: absolute;
+  top: -15px;
+  left: 20px;
+  width: 38px;
+  height: 38px;
+  z-index: 10;
+  transform: rotate(-15deg);
+  color: #E899A8;
+}
+
+/* --- HOVER ANIMATIONS --- */
+@keyframes doodleFloat {
+  0%,
+  100% {
+    transform: translateY(0) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-6px) rotate(2deg);
+  }
+}
+
+@keyframes paperWiggle {
+  0%,
+  100% {
+    transform: rotate(-15deg) translateY(-40px);
+  }
+  50% {
+    transform: rotate(-10deg) translateY(-45px);
+  }
+}
+
+@keyframes paperWiggle2 {
+  0%,
+  100% {
+    transform: rotate(18deg) translateY(-35px);
+  }
+  50% {
+    transform: rotate(22deg) translateY(-30px);
+  }
+}
+
+.doodleUploadContainer:hover,
+.doodleUploadContainer.isDragging {
+  transform: translateY(-4px);
+  border-color: #800020;
+  box-shadow: 10px 10px 0 rgba(128, 0, 32, 0.4);
+  border-radius: 15px 225px 15px 255px / 255px 15px 225px 15px;
+}
+
+.doodleUploadContainer:hover .folderFront,
+.doodleUploadContainer.isDragging .folderFront {
+  transform: scaleY(0.85) skewX(-5deg);
+  background: #ffe285;
+}
+
+.doodleUploadContainer:hover .file1,
+.doodleUploadContainer.isDragging .file1 {
+  animation: paperWiggle 1.5s infinite ease-in-out;
+}
+
+.doodleUploadContainer:hover .file2,
+.doodleUploadContainer.isDragging .file2 {
+  animation: paperWiggle2 1.5s infinite ease-in-out 0.2s;
+}
+
+/* BUTTON HOVER: TURNS RED NOT PURPLE */
+.doodleUploadContainer:hover .doodleBtn,
+.doodleUploadContainer.isDragging .doodleBtn {
+  background: var(--btn-hover);
+  border-color: #A00028;
+  transform: scale(1.08) rotate(-3deg) translateY(-4px);
+  box-shadow: 6px 6px 0 rgba(0, 0, 0, 0.6);
+}
+
+.doodleUploadContainer:hover .btnText,
+.doodleUploadContainer.isDragging .btnText {
+  color: #F4F2EC;
+  text-shadow: 2px 2px 0 rgba(0, 0, 0, 0.8);
+}
+
+.doodleUploadContainer:hover .doodleDecor,
+.doodleUploadContainer.isDragging .doodleDecor {
+  opacity: 1;
+}
+
+.doodleUploadContainer:hover .sparkle1,
+.doodleUploadContainer.isDragging .sparkle1 {
+  transform: scale(1.2) rotate(15deg);
+}
+
+.doodleUploadContainer:hover .star1,
+.doodleUploadContainer.isDragging .star1 {
+  transform: scale(1.3) rotate(-20deg);
+}
+
+.doodleUploadContainer:active {
+  transform: translate(6px, 6px);
+  box-shadow: 2px 2px 0 rgba(0, 0, 0, 0.4);
+}
+
+.doodleUploadContainer:active .doodleBtn {
+  transform: scale(0.95);
+  box-shadow: 2px 2px 0 rgba(0, 0, 0, 0.4);
+}
