@@ -77,6 +77,33 @@ function saveCategoryDefault(category: string, action: FindingAction) {
   }
 }
 
+function StarBurstSvg() {
+  return (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      xmlSpace="preserve"
+      version="1.1"
+      className="star-svg"
+      style={{
+        shapeRendering: "geometricPrecision",
+        textRendering: "geometricPrecision",
+        imageRendering: "auto",
+        fillRule: "evenodd",
+        clipRule: "evenodd",
+      }}
+      viewBox="0 0 784.11 815.53"
+    >
+      <defs />
+      <g id="Layer_x0020_1">
+        <path
+          className="star-fil0"
+          d="M392.05 0c-20.9,210.08 -184.06,378.41 -392.05,407.78 207.96,29.37 371.12,197.68 392.05,407.74 20.93,-210.06 184.09,-378.37 392.05,-407.74 -207.98,-29.38 -371.16,-197.69 -392.06,-407.78z"
+        />
+      </g>
+    </svg>
+  );
+}
+
 export default function SecurePromptPage() {
   // Step 1: Input text state
   const [promptText, setPromptText] = useState("");
@@ -348,7 +375,7 @@ export default function SecurePromptPage() {
             Raw Prompt Text
           </label>
           {analyzeData && (
-            <span className="text-xs text-[#800020] font-medium">
+            <span className="text-xs text-[#E899A8] font-medium">
               Read-only during inspection
             </span>
           )}
@@ -363,7 +390,7 @@ export default function SecurePromptPage() {
             disabled={isScanning || analyzeData !== null}
             placeholder="Paste your prompt here (e.g. 'Generate SQL for customer with email alex@corp.org and api key sk-123456789012345678901234...')"
             className={cn(
-              "w-full resize-y rounded-xl border border-[#1B1D22] bg-[#050608] p-4 text-sm font-normal text-[#F4F2EC] placeholder:text-[#8B8F98]/50 outline-none transition-all duration-200 focus:border-[#800020] focus:ring-1 focus:ring-[#800020]",
+              "w-full resize-y rounded-xl border border-[#1B1D22] bg-[#050608] p-4 text-sm font-normal text-[#F4F2EC] placeholder:text-[#8B8F98]/50 outline-none transition-all duration-200 focus:border-[#800020] focus:ring-1 focus:ring-[#800020]/30",
               analyzeData && "opacity-75 cursor-not-allowed bg-[#0D0F13]"
             )}
           />
@@ -393,7 +420,7 @@ export default function SecurePromptPage() {
                 size="sm"
                 disabled={!promptText.trim() || isScanning}
                 onClick={handleScanPrompt}
-                className="bg-[#800020] text-[#F4F2EC] hover:bg-[#800020]/80 shadow-md transition-all active:scale-[0.98]"
+                className="star-btn rounded-xl bg-[#800020] text-[#F4F2EC] hover:bg-[#800020]/90 shadow-md transition-all active:scale-[0.98]"
               >
                 {isScanning ? (
                   <>
@@ -402,8 +429,26 @@ export default function SecurePromptPage() {
                   </>
                 ) : (
                   <>
-                    <Sparkles className="h-3.5 w-3.5 mr-1.5" />
+                    <ShieldCheck className="h-5 w-5 text-[#E899A8] mr-1.5" />
                     Scan Prompt
+                    <div className="star-1">
+                      <StarBurstSvg />
+                    </div>
+                    <div className="star-2">
+                      <StarBurstSvg />
+                    </div>
+                    <div className="star-3">
+                      <StarBurstSvg />
+                    </div>
+                    <div className="star-4">
+                      <StarBurstSvg />
+                    </div>
+                    <div className="star-5">
+                      <StarBurstSvg />
+                    </div>
+                    <div className="star-6">
+                      <StarBurstSvg />
+                    </div>
                   </>
                 )}
               </Button>
@@ -607,7 +652,7 @@ export default function SecurePromptPage() {
                   size="default"
                   onClick={handleSecurePrompt}
                   disabled={isSecuring}
-                  className="bg-[#800020] text-[#F4F2EC] hover:bg-[#800020]/90 px-6 py-2.5 font-medium shadow-lg transition-all active:scale-[0.98]"
+                  className="rounded-xl bg-[#800020] text-[#F4F2EC] hover:bg-[#800020]/90 px-6 py-2.5 font-medium shadow-lg transition-all active:scale-[0.98]"
                 >
                   {isSecuring ? (
                     <>
@@ -616,7 +661,7 @@ export default function SecurePromptPage() {
                     </>
                   ) : (
                     <>
-                      <Lock className="h-4 w-4 mr-2" />
+                      <ShieldCheck className="h-5 w-5 text-[#E899A8] mr-2" />
                       Secure this prompt
                     </>
                   )}

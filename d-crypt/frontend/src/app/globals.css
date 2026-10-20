@@ -83,3 +83,143 @@ body {
     --sidebar-ring: #800020;
   }
 }
+
+/* Star Button Animation (Uiverse effect) */
+.star-btn {
+  position: relative;
+  overflow: visible !important;
+  transition: all 0.3s ease-in-out;
+}
+
+.star-btn:not(:disabled):hover {
+  box-shadow: 0 0 25px rgba(254, 193, 149, 0.55), 0 0 35px rgba(128, 0, 32, 0.8) !important;
+}
+
+.star-btn .star-1,
+.star-btn .star-2,
+.star-btn .star-3,
+.star-btn .star-4,
+.star-btn .star-5,
+.star-btn .star-6 {
+  position: absolute;
+  pointer-events: none;
+  z-index: 10;
+}
+
+.star-btn .star-1 {
+  top: 20%;
+  left: 20%;
+  width: 25px;
+  height: auto;
+  opacity: 0;
+  filter: drop-shadow(0 0 0 #fffdef);
+  transition: all 1s cubic-bezier(0.05, 0.83, 0.43, 0.96);
+}
+
+.star-btn .star-2 {
+  top: 45%;
+  left: 45%;
+  width: 15px;
+  height: auto;
+  opacity: 0;
+  filter: drop-shadow(0 0 0 #fffdef);
+  transition: all 1s cubic-bezier(0, 0.4, 0, 1.01);
+}
+
+.star-btn .star-3 {
+  top: 40%;
+  left: 40%;
+  width: 5px;
+  height: auto;
+  opacity: 0;
+  filter: drop-shadow(0 0 0 #fffdef);
+  transition: all 1s cubic-bezier(0, 0.4, 0, 1.01);
+}
+
+.star-btn .star-4 {
+  top: 20%;
+  left: 40%;
+  width: 8px;
+  height: auto;
+  opacity: 0;
+  filter: drop-shadow(0 0 0 #fffdef);
+  transition: all 0.8s cubic-bezier(0, 0.4, 0, 1.01);
+}
+
+.star-btn .star-5 {
+  top: 25%;
+  left: 45%;
+  width: 15px;
+  height: auto;
+  opacity: 0;
+  filter: drop-shadow(0 0 0 #fffdef);
+  transition: all 0.6s cubic-bezier(0, 0.4, 0, 1.01);
+}
+
+.star-btn .star-6 {
+  top: 5%;
+  left: 50%;
+  width: 5px;
+  height: auto;
+  opacity: 0;
+  filter: drop-shadow(0 0 0 #fffdef);
+  transition: all 0.8s ease;
+}
+
+.star-btn:not(:disabled):hover .star-1 {
+  top: -80%;
+  left: -30%;
+  width: 25px;
+  opacity: 1;
+  filter: drop-shadow(0 0 10px #fffdef);
+}
+
+.star-btn:not(:disabled):hover .star-2 {
+  top: -25%;
+  left: 10%;
+  width: 15px;
+  opacity: 1;
+  filter: drop-shadow(0 0 10px #fffdef);
+}
+
+.star-btn:not(:disabled):hover .star-3 {
+  top: 55%;
+  left: 25%;
+  width: 5px;
+  opacity: 1;
+  filter: drop-shadow(0 0 10px #fffdef);
+}
+
+.star-btn:not(:disabled):hover .star-4 {
+  top: 30%;
+  left: 80%;
+  width: 8px;
+  opacity: 1;
+  filter: drop-shadow(0 0 10px #fffdef);
+}
+
+.star-btn:not(:disabled):hover .star-5 {
+  top: 25%;
+  left: 115%;
+  width: 15px;
+  opacity: 1;
+  filter: drop-shadow(0 0 10px #fffdef);
+}
+
+.star-btn:not(:disabled):hover .star-6 {
+  top: 5%;
+  left: 60%;
+  width: 5px;
+  opacity: 1;
+  filter: drop-shadow(0 0 10px #fffdef);
+}
+
+.star-btn .star-svg {
+  width: 100% !important;
+  height: auto !important;
+  display: block;
+}
+
+.star-btn .star-fil0 {
+  fill: #fffdef;
+}
