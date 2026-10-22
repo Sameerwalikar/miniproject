@@ -8,12 +8,15 @@ Endpoints:
 """
 
 import re
+import logging
 import urllib.parse
 from fastapi import APIRouter, UploadFile, File, Request, HTTPException, status
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from app.services.quick_share import quick_share_store
+
+logger = logging.getLogger("quick_share")
 
 router = APIRouter(prefix="/api/quick-share", tags=["quick-share"])
 
@@ -139,9 +142,11 @@ async def download_file(code: str, request: Request):
                     yield chunk
             # Successfully delivered entire stream
             quick_share_store.mark_consumed(cleaned_code)
+            logger.info("File delivered successfully. Session consumed.")
         except Exception:
             # Client disconnected or error occurred during transmission
             quick_share_store.mark_failed(cleaned_code)
+            logger.warning("Download interrupted. Session invalidated.")
             raise
 
     # Encode Content-Disposition according to RFC 5987 / RFC 6266
@@ -174,6 +179,7 @@ async def download_file(code: str, request: Request):
 async def get_transfer_status(sender_token: str):
     """Allows the sender to poll whether the receiver has claimed and downloaded the file."""
     status_data = quick_share_store.get_sender_status(sender_token)
+    logger.info("Transfer status check: status=%s, seconds_left=%d", status_data["status"], status_data["seconds_left"])
     return StatusResponse(
         status=str(status_data["status"]),
         seconds_left=int(status_data["seconds_left"]),

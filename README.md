@@ -426,3 +426,266 @@ npm run build
 
 ## 📄 License
 This project is open-source and available under the [MIT License](LICENSE).
+
+---
+
+## ⚡ Quick Share (Ephemeral One-Time File Transfer)
+
+### 1. Feature Overview
+
+**Quick Share** is an ephemeral, peer-to-peer-style file transfer feature integrated into the D-Crypt dashboard. While **Secure Prompt** sanitizes conversational text and **Secure Dataset** redacts tabular records, organizations and developers frequently need to exchange sensitive standalone files (cryptographic keys, credentials, certificates, logs, and private documents) directly with a recipient without leaving traces on unencrypted email servers, messaging platforms, or persistent cloud drives.
+
+Quick Share addresses this challenge by enforcing **strict time-bounded availability** and **one-time redemption**:
+- **Time-Bounded Expiry**: Active transfer sessions strictly expire **5 minutes (300 seconds)** after creation.
+- **Single-Use Delivery**: Once downloaded, the session is consumed and the temporary file is unlinked from the server filesystem immediately.
+- **Zero Persistent Traces**: Files are held exclusively in a private, unindexed temporary directory and are never stored in a permanent database or public storage bucket.
+
+---
+
+### 2. Architecture & Data Flow
+
+The Quick Share system coordinates the Next.js 14 frontend and the FastAPI backend through dedicated endpoints, in-memory session synchronization, and an authorized polling mechanism.
+
+#### End-to-End Transfer Flow Diagram:
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Sender as Sender (Next.js Client)
+    participant Gateway as FastAPI Router (/api/quick-share)
+    participant Store as Service & In-Memory Store
+    participant FS as Private Temp Storage
+    actor Receiver as Receiver (Next.js Client)
+
+    Note over Sender: Selects file (max 25 MB)<br/>Clicks "Send file"
+    Sender->>Gateway: POST /api/quick-share/upload (multipart/form-data: file)
+    Gateway->>FS: Stream chunks to disk (qs_<random_hex>.tmp)
+    Gateway->>Store: Create session (code: "004281", sender_token, 300s TTL)
+    Gateway-->>Sender: 201 Created { code: "004281", expires_in_seconds: 300, sender_token }
+
+    Note over Sender: Displays formatted code "004 281"<br/>Starts 5-min countdown & background status poll (2s)
+    Sender-)Gateway: GET /api/quick-share/status/{sender_token} (Periodic Poll)
+    Gateway-->>Sender: 200 OK { status: "ready", seconds_left: 298 }
+
+    Sender-->>Receiver: Shares 6-digit code out-of-band
+
+    Note over Receiver: Enters code into brutalist monospace input<br/>Clicks "Download file"
+    Receiver->>Gateway: POST /api/quick-share/claim { code: "004281" }
+    Gateway->>Store: Check rate limit, code existence, and expiration
+    Store-->>Gateway: Session validated (State: READY)
+    Gateway-->>Receiver: 200 OK { filename: "report.pdf", size_bytes: 1048576 }
+    Note over Receiver: Displays file preview & "Download now" button
+
+    Receiver->>Gateway: GET /api/quick-share/download/004281
+    Gateway->>Store: Atomically reserve session (State: READY -> RESERVED)
+    Store-->>Gateway: Reservation acquired (Blocks concurrent downloads)
+    Gateway->>FS: Read binary file stream (64 KB chunks)
+    Gateway-->>Receiver: 200 OK Binary Attachment (RFC 5987 / RFC 6266 Headers)
+    Note over Receiver: Browser triggers native file download
+    
+    Gateway->>Store: mark_consumed("004281")
+    Store->>FS: unlink() temporary file immediately
+    Note over Store: Session state transitioned to CONSUMED
+
+    Sender-)Gateway: GET /api/quick-share/status/{sender_token} (Next poll)
+    Gateway-->>Sender: 200 OK { status: "consumed", seconds_left: 245 }
+    Note over Sender: Immediately stops countdown & polling<br/>Renders "File shared successfully!" success screen
+
+    opt Repeat Download or Claim Attempt
+        Receiver->>Gateway: POST /claim or GET /download/004281
+        Gateway-->>Receiver: 410 Gone { detail: "This file has already been downloaded." }
+    end
+```
+
+---
+
+### 3. Session Lifecycle & State Machine
+
+Quick Share governs each transfer through an atomic state machine protected by per-session locking:
+
+```mermaid
+flowchart TD
+    Upload(["1. File Upload (POST /upload)"]) --> Chunk["Stream Chunks to Disk\n(Enforce 25 MB Limit)"]
+    Chunk --> Gen["Generate Cryptographic 6-Digit Code\n& 32-Byte Sender Token"]
+    Gen --> Ready["State: READY\n(TTL: Exactly 300 Seconds)"]
+
+    Ready -->|"GET /status/{sender_token}"| PollReady["Return Status: 'ready'\nwith Remaining Seconds"]
+    PollReady --> Ready
+
+    Ready -->|"POST /claim"| ClaimCheck{"Code Valid &\nUnexpired?"}
+    ClaimCheck -->|Yes| Meta["Return Metadata: { filename, size_bytes }\n(Does NOT Reserve or Consume)"]
+    ClaimCheck -->|No / Expired| Err404["Return 404 Not Found"]
+
+    Ready -->|"GET /download/{code}\n(Acquires Atomic Lock)"| Reserve{"Is State == READY\n& Not Expired?"}
+    Reserve -->|Yes| Reserved["State: RESERVED\n(Blocks Concurrent Receivers)"]
+    Reserve -->|Concurrent Attempt| Err409["Return 409 Conflict\n(Currently Downloading)"]
+    Reserve -->|Expired| ExpireAction["State: EXPIRED\n(Unlink File, Return 404)"]
+
+    Reserved -->|"Delivery Complete"| Consumed["State: CONSUMED\n(Unlink File Immediately)"]
+    Reserved -->|"Transmission Interrupted"| Failed["State: EXPIRED\n(Unlink File, Invalidate Session)"]
+
+    Consumed -->|"GET /status/{sender_token}"| SenderSuccess["Sender Poll Detects 'consumed'\n-> Transitions to Success Screen"]
+    Consumed -->|"Subsequent Claim or Download"| Err410["Return 410 Gone\n(One-Time Use Policy)"]
+
+    Ready -->|"now >= expires_at\n(5-Minute Boundary)"| Expired["State: EXPIRED\n(Opportunistic & Background Cleanup)"]
+```
+
+---
+
+### 4. Sender & Receiver Workflows
+
+#### Sender Workflow (`/dashboard/quick-share/send`)
+1. **File Selection**: The sender drags and drops or browses any file into the animated hand-drawn doodle dropzone.
+2. **Chunked Upload**: Clicking **Send file** initiates an HTTP POST request streaming chunks to the server, verifying that the payload does not exceed the **25 MB limit** and is not empty.
+3. **Session Credentials**: The server returns:
+   - A **6-digit numeric transfer code** (e.g. `004281`) formatted with leading zeros preserved.
+   - A private, unpredictable 32-byte **sender session token** (`sender_token`).
+   - The verified expiry duration (`expires_in_seconds: 300`).
+4. **Code Sharing & Countdown**: The frontend displays the code formatted into groups of three digits (`004 281`), offers a 1-click **Copy code** button (with 2-second visual confirmation), and starts a live 5-minute countdown timer.
+5. **Real-Time Completion**: A decoupled background polling worker checks the transfer status every 2 seconds. When the receiver finishes downloading, the interface immediately cancels all timers and renders the dedicated success screen.
+
+#### Receiver Workflow (`/dashboard/quick-share/receive`)
+1. **Code Entry**: The receiver enters the 6-digit code into a custom brutalist monospace input (`TRANSFER CODE`) with automated numeric sanitization and glitch/pulse focus animations.
+2. **Non-Consuming Verification (Claim)**: Clicking **Download file** (or pressing `Enter`) issues `POST /api/quick-share/claim`. The backend validates the code, checks rate limits, and confirms the session is active and unexpired. Safe metadata (`filename` and `size_bytes`) is displayed alongside a green verification badge.
+3. **One-Time Download**: Clicking **Download now** sends `GET /api/quick-share/download/{code}`:
+   - The backend atomically reserves the session.
+   - The file is streamed as a binary attachment with `Content-Disposition` and strict `no-cache` headers.
+   - Upon transmission completion, the temporary file is deleted from disk and the session transitions to `CONSUMED`.
+   - The receiver sees a confirmation (`Downloaded ✓`) and the form resets after 3 seconds. Any subsequent attempt to reuse the code returns `410 Gone`.
+
+---
+
+### 5. Backend Implementation & Storage Architecture
+
+#### Dedicated Architecture
+- **API Router** ([`backend/app/routers/quick_share.py`](file:///d:/miniproject/d-crypt/backend/app/routers/quick_share.py)): Implements clean REST endpoints registered with the FastAPI application in [`backend/app/main.py`](file:///d:/miniproject/d-crypt/backend/app/main.py).
+- **Service & Storage Store** ([`backend/app/services/quick_share.py`](file:///d:/miniproject/d-crypt/backend/app/services/quick_share.py)): Implements `QuickShareStore`, managing memory-backed metadata, file I/O, rate limiting, and state transitions.
+
+#### In-Memory Session Tracking
+Sessions are represented as dataclass instances tracked in memory:
+- `code`: 6-digit string (e.g., `"004281"`).
+- `sender_token`: Cryptographically secure 32-byte string issued exclusively to the uploader.
+- `file_path`: Internal filesystem path to the private temporary file.
+- `filename`: Sanitized original filename.
+- `content_type`: MIME type.
+- `size_bytes`: Integer byte count.
+- `created_at`: Unix timestamp of session creation.
+- `expires_at`: Strict expiration boundary (`created_at + 300`).
+- `status`: State enum (`READY`, `RESERVED`, `CONSUMED`, `EXPIRED`).
+- `lock`: Dedicated per-session `threading.Lock` instance for atomic reservation.
+
+#### Private Temporary Storage & Path Traversal Prevention
+- Files are saved outside public web roots in a dedicated directory: `Path(tempfile.gettempdir()) / "dcrypt_quick_share"`.
+- Internal files use randomized names (`qs_<hex>.tmp`) generated via `secrets.token_hex(16)`.
+- Original filenames are sanitized using `os.path.basename` and regex stripping to remove null bytes, directory delimiters (`..`, `/`, `\`), and control characters before generating response headers.
+
+---
+
+### 6. Security & Concurrency Controls
+
+| Mechanism | Implementation Detail | Technical Guarantee |
+| :--- | :--- | :--- |
+| **Cryptographic Randomness** | Python `secrets.randbelow(1000000)` and `secrets.token_urlsafe(32)` | Prevents code enumeration and unauthorized status snooping. |
+| **Leading-Zero Preservation** | Formatted as string `f"{...:06d}"` | Guarantees exact 6-character transfer codes (e.g. `000421` is never cast to integer `421`). |
+| **Atomic Concurrency Protection** | Global store lock + per-session `threading.Lock` | Prevents race conditions. Two simultaneous download requests for the same code will result in exactly one success and one `409 Conflict`. |
+| **Lock Release During Streaming** | Lock is released immediately after status transitions to `RESERVED` | Unrelated downloads and uploads proceed concurrently without head-of-line blocking. |
+| **One-Time Consumption** | `mark_consumed()` called upon stream completion | Files are deleted from disk instantly; repeat downloads are rejected with `410 Gone`. |
+| **In-Memory Rate Limiting** | Sliding-window `InMemoryRateLimiter` (30 requests/min per IP) | Protects `/claim` and `/download` from brute-force code guessing. |
+| **Strict 5-Minute Expiry** | Evaluated on every request against `time.time() >= session.expires_at` | Rejects redemption immediately at the boundary even before background cleanup sweeps run. |
+| **Dual Cleanup Engine** | Opportunistic sweeps on API requests + 30-second periodic background `asyncio` task | Safely deletes orphaned files and reclaims system resources. |
+
+---
+
+### 7. Sender Completion Notification
+
+The sender user interface features a real-time completion mechanism:
+1. **Decoupled Lifecycle**: The status polling worker runs independently of the countdown timer. Polling depends strictly on `[sendState, senderToken]`, preventing interval teardowns when the seconds counter decrements.
+2. **Authorized Polling**: The sender polls `GET /api/quick-share/status/{sender_token}` every 2 seconds using the secret `sender_token`. The receiver only possesses the public 6-digit code and has no access to the status token.
+3. **Instant UI Transition**:
+   - When the backend responds with `status: "consumed"`, the polling and countdown timers are terminated immediately.
+   - The UI replaces the code and countdown card with a dedicated success screen displaying:
+     - An emerald-pill `CheckCircle2` success icon.
+     - **"File shared successfully!"**
+     - **"Your recipient has downloaded the file successfully."**
+     - A subtle, secondary **"Send again"** button.
+4. **State Sanitization on Reset**: Clicking **Send again** clears all active tokens, file objects, and code states, resetting the component to the initial file dropzone without credential reuse.
+
+---
+
+### 8. Quick Share API Reference
+
+#### 1. Upload File
+- **Method & Path**: `POST /api/quick-share/upload`
+- **Content-Type**: `multipart/form-data`
+- **Request Parameters**:
+  - `file`: Binary file upload (max 25 MB).
+- **Responses**:
+  - `201 Created`:
+    ```json
+    {
+      "code": "004281",
+      "expires_in_seconds": 300,
+      "sender_token": "LjaQrbRNCPHHCIfH2LLXD-_WYAcrBW2j9hWvxmX1sFA"
+    }
+    ```
+  - `400 Bad Request`: Empty or missing file.
+  - `413 Content Too Large`: File exceeds 25 MB limit.
+
+#### 2. Claim / Verify Code
+- **Method & Path**: `POST /api/quick-share/claim`
+- **Content-Type**: `application/json`
+- **Request Body**:
+  ```json
+  {
+    "code": "004281"
+  }
+  ```
+- **Responses**:
+  - `200 OK`:
+    ```json
+    {
+      "filename": "quarterly-report.pdf",
+      "size_bytes": 1048576
+    }
+    ```
+  - `400 Bad Request`: Code is not exactly 6 digits.
+  - `404 Not Found`: Code does not exist or has expired.
+  - `409 Conflict`: File is currently being downloaded.
+  - `410 Gone`: File has already been downloaded.
+  - `429 Too Many Requests`: Rate limit exceeded.
+
+#### 3. Download File (One-Time)
+- **Method & Path**: `GET /api/quick-share/download/{code}`
+- **Responses**:
+  - `200 OK`: Binary stream (`application/octet-stream` or original MIME type) with headers:
+    - `Content-Disposition: attachment; filename="<sanitized>"; filename*=UTF-8''<encoded>`
+    - `Content-Length: <size_bytes>`
+    - `Cache-Control: no-cache, no-store, must-revalidate`
+    - `Pragma: no-cache`
+    - `Expires: 0`
+  - `404 Not Found`: Invalid or expired code.
+  - `409 Conflict`: File is currently being downloaded.
+  - `410 Gone`: File already consumed.
+
+#### 4. Sender Status Polling
+- **Method & Path**: `GET /api/quick-share/status/{sender_token}`
+- **Responses**:
+  - `200 OK`:
+    ```json
+    {
+      "status": "ready",
+      "seconds_left": 284
+    }
+    ```
+    *(When consumed: `{ "status": "consumed", "seconds_left": 240 }`)*
+  - `404 Not Found`: Invalid session token.
+
+---
+
+### 9. Local Development Architecture & Limitations
+
+1. **In-Memory Volatility**: Transfer metadata and code mappings reside in the Python process memory. Restarting the backend service invalidates all active transfer sessions and unlinks any remaining temporary files on disk.
+2. **Single-Worker Concurrency**: Session synchronization and rate limiting rely on process-level `threading.Lock` primitives. Deploying with multi-worker ASGI server configurations (e.g. `uvicorn --workers 4`) requires an external coordinator (such as Redis) to share sessions across worker processes.
+3. **Delivery Confirmation Boundary**: The backend confirms the complete transmission of the HTTP byte stream to the client connection. It cannot verify whether the recipient's browser or operating system subsequently saved or opened the file.
+4. **No Encryption at Rest / E2EE**: In this local development version, files are stored temporarily on the local disk unencrypted during their 5-minute lifespan. The feature does not provide end-to-end client-side encryption.
+
