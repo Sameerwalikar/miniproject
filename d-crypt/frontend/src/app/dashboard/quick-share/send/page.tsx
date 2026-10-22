@@ -24,7 +24,8 @@ function formatCode(code: string): string {
   return `${code.slice(0, 3)} ${code.slice(3)}`;
 }
 
-const BACKEND = "http://127.0.0.1:8000";
+const BACKEND =
+  process.env.NEXT_PUBLIC_BACKEND_URL || "http://127.0.0.1:8000";
 
 type SendState = "idle" | "uploading" | "ready";
 
@@ -33,12 +34,15 @@ export default function QuickShareSendPage() {
   const [isDragging, setIsDragging] = useState(false);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [code, setCode] = useState("");
+  const [senderToken, setSenderToken] = useState("");
+  const [receiverStatus, setReceiverStatus] = useState<"ready" | "reserved" | "consumed" | "expired" | null>(null);
   const [secondsLeft, setSecondsLeft] = useState(0);
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [uploadProgress, setUploadProgress] = useState(0);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const progressTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const pollTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   // Countdown timer
   useEffect(() => {
@@ -55,10 +59,53 @@ export default function QuickShareSendPage() {
     return () => clearInterval(id);
   }, [sendState, secondsLeft]);
 
-  // Cleanup progress timer on unmount
+  // Polling for receiver download status
+  useEffect(() => {
+    if (
+      sendState !== "ready" ||
+      !senderToken ||
+      receiverStatus === "consumed" ||
+      secondsLeft <= 0
+    ) {
+      if (pollTimerRef.current) {
+        clearInterval(pollTimerRef.current);
+        pollTimerRef.current = null;
+      }
+      return;
+    }
+
+    const checkStatus = async () => {
+      try {
+        const res = await fetch(`${BACKEND}/api/quick-share/status/${senderToken}`);
+        if (res.ok) {
+          const data = await res.json();
+          if (data.status === "consumed") {
+            setReceiverStatus("consumed");
+          } else if (data.status === "expired") {
+            setReceiverStatus("expired");
+          }
+        }
+      } catch {
+        // Ignore background polling network glitches
+      }
+    };
+
+    // Initial check and periodic polling every 2.5s
+    pollTimerRef.current = setInterval(checkStatus, 2500);
+
+    return () => {
+      if (pollTimerRef.current) {
+        clearInterval(pollTimerRef.current);
+        pollTimerRef.current = null;
+      }
+    };
+  }, [sendState, senderToken, receiverStatus, secondsLeft]);
+
+  // Cleanup timers on unmount
   useEffect(() => {
     return () => {
       if (progressTimerRef.current) clearInterval(progressTimerRef.current);
+      if (pollTimerRef.current) clearInterval(pollTimerRef.current);
     };
   }, []);
 
@@ -66,6 +113,8 @@ export default function QuickShareSendPage() {
     setSendState("idle");
     setSelectedFile(null);
     setCode("");
+    setSenderToken("");
+    setReceiverStatus(null);
     setSecondsLeft(0);
     setCopied(false);
     setError(null);
@@ -74,6 +123,10 @@ export default function QuickShareSendPage() {
     if (progressTimerRef.current) {
       clearInterval(progressTimerRef.current);
       progressTimerRef.current = null;
+    }
+    if (pollTimerRef.current) {
+      clearInterval(pollTimerRef.current);
+      pollTimerRef.current = null;
     }
   }, []);
 
@@ -145,7 +198,8 @@ export default function QuickShareSendPage() {
       }
 
       if (!res.ok) {
-        throw new Error("Upload failed");
+        const errJson = await res.json().catch(() => null);
+        throw new Error(errJson?.detail || "Upload failed. Please try again.");
       }
 
       const data = await res.json();
@@ -154,15 +208,17 @@ export default function QuickShareSendPage() {
       await new Promise((r) => setTimeout(r, 200));
 
       setCode(data.code);
-      setSecondsLeft(data.expires_in_seconds ?? 600);
+      setSenderToken(data.sender_token || "");
+      setSecondsLeft(data.expires_in_seconds ?? 300);
+      setReceiverStatus("ready");
       setSendState("ready");
-    } catch {
+    } catch (err) {
       if (progressTimerRef.current) {
         clearInterval(progressTimerRef.current);
         progressTimerRef.current = null;
       }
       setSendState("idle");
-      setError("Something went wrong. Try again.");
+      setError(err instanceof Error ? err.message : "Something went wrong. Try again.");
     }
   };
 
@@ -416,7 +472,13 @@ export default function QuickShareSendPage() {
               </div>
 
               <div className="mt-4 text-center">
-                {isExpired ? (
+                {receiverStatus === "consumed" ? (
+                  <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-4 py-2 text-center">
+                    <p className="text-sm font-medium text-emerald-400">
+                      Receiver downloaded the file successfully!
+                    </p>
+                  </div>
+                ) : isExpired ? (
                   <p className="text-sm text-rose-400">
                     Code expired — share a new file
                   </p>

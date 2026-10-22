@@ -1,19 +1,52 @@
 import pandas as pd
 import io
 import hashlib
+import asyncio
+from contextlib import asynccontextmanager
 from fastapi import FastAPI, UploadFile, File, Form
 from fastapi.responses import StreamingResponse
 from fastapi.middleware.cors import CORSMiddleware
 from app.modules.columExtraction import get_read_csv
 from app.routers.prompts import router as prompts_router
+from app.routers.quick_share import router as quick_share_router
+from app.services.quick_share import quick_share_store
 
-app = FastAPI(title="D-Crypt API", version="0.1.0")
+
+async def periodic_quick_share_cleanup():
+    while True:
+        try:
+            await asyncio.sleep(30)
+            quick_share_store.cleanup_expired()
+        except asyncio.CancelledError:
+            break
+        except Exception:
+            pass
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    cleanup_task = asyncio.create_task(periodic_quick_share_cleanup())
+    yield
+    cleanup_task.cancel()
+    try:
+        await cleanup_task
+    except asyncio.CancelledError:
+        pass
+
+
+app = FastAPI(title="D-Crypt API", version="0.1.0", lifespan=lifespan)
 
 app.include_router(prompts_router, prefix="/api/v1/prompts", tags=["prompts"])
+app.include_router(quick_share_router)
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:3000", "http://localhost:3001"],
+    allow_origins=[
+        "http://localhost:3000",
+        "http://localhost:3001",
+        "http://127.0.0.1:3000",
+        "http://127.0.0.1:3001",
+    ],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
