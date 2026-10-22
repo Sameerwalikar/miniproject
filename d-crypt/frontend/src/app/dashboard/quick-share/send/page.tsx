@@ -27,7 +27,7 @@ function formatCode(code: string): string {
 const BACKEND =
   process.env.NEXT_PUBLIC_BACKEND_URL || "http://127.0.0.1:8000";
 
-type SendState = "idle" | "uploading" | "ready";
+type SendState = "idle" | "uploading" | "ready" | "completed";
 
 export default function QuickShareSendPage() {
   const [sendState, setSendState] = useState<SendState>("idle");
@@ -43,30 +43,42 @@ export default function QuickShareSendPage() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const progressTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const pollTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const countdownTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   // Countdown timer
   useEffect(() => {
-    if (sendState !== "ready" || secondsLeft <= 0) return;
-    const id = setInterval(() => {
+    if (sendState !== "ready") {
+      if (countdownTimerRef.current) {
+        clearInterval(countdownTimerRef.current);
+        countdownTimerRef.current = null;
+      }
+      return;
+    }
+
+    countdownTimerRef.current = setInterval(() => {
       setSecondsLeft((prev) => {
         if (prev <= 1) {
-          clearInterval(id);
+          if (countdownTimerRef.current) {
+            clearInterval(countdownTimerRef.current);
+            countdownTimerRef.current = null;
+          }
           return 0;
         }
         return prev - 1;
       });
     }, 1000);
-    return () => clearInterval(id);
-  }, [sendState, secondsLeft]);
+
+    return () => {
+      if (countdownTimerRef.current) {
+        clearInterval(countdownTimerRef.current);
+        countdownTimerRef.current = null;
+      }
+    };
+  }, [sendState]);
 
   // Polling for receiver download status
   useEffect(() => {
-    if (
-      sendState !== "ready" ||
-      !senderToken ||
-      receiverStatus === "consumed" ||
-      secondsLeft <= 0
-    ) {
+    if (sendState !== "ready" || !senderToken) {
       if (pollTimerRef.current) {
         clearInterval(pollTimerRef.current);
         pollTimerRef.current = null;
@@ -74,15 +86,35 @@ export default function QuickShareSendPage() {
       return;
     }
 
+    let isSubscribed = true;
+
     const checkStatus = async () => {
       try {
         const res = await fetch(`${BACKEND}/api/quick-share/status/${senderToken}`);
+        if (!isSubscribed) return;
+
         if (res.ok) {
           const data = await res.json();
+          if (!isSubscribed) return;
+
           if (data.status === "consumed") {
+            // Stop timers immediately and transition to completed success screen
+            if (pollTimerRef.current) {
+              clearInterval(pollTimerRef.current);
+              pollTimerRef.current = null;
+            }
+            if (countdownTimerRef.current) {
+              clearInterval(countdownTimerRef.current);
+              countdownTimerRef.current = null;
+            }
             setReceiverStatus("consumed");
-          } else if (data.status === "expired") {
+            setSendState("completed");
+          } else if (data.status === "expired" || data.seconds_left <= 0) {
             setReceiverStatus("expired");
+            if (pollTimerRef.current) {
+              clearInterval(pollTimerRef.current);
+              pollTimerRef.current = null;
+            }
           }
         }
       } catch {
@@ -90,22 +122,27 @@ export default function QuickShareSendPage() {
       }
     };
 
-    // Initial check and periodic polling every 2.5s
-    pollTimerRef.current = setInterval(checkStatus, 2500);
+    // Immediate check so we don't wait 2s for first status
+    checkStatus();
+
+    // Periodic polling every 2s
+    pollTimerRef.current = setInterval(checkStatus, 2000);
 
     return () => {
+      isSubscribed = false;
       if (pollTimerRef.current) {
         clearInterval(pollTimerRef.current);
         pollTimerRef.current = null;
       }
     };
-  }, [sendState, senderToken, receiverStatus, secondsLeft]);
+  }, [sendState, senderToken]);
 
   // Cleanup timers on unmount
   useEffect(() => {
     return () => {
       if (progressTimerRef.current) clearInterval(progressTimerRef.current);
       if (pollTimerRef.current) clearInterval(pollTimerRef.current);
+      if (countdownTimerRef.current) clearInterval(countdownTimerRef.current);
     };
   }, []);
 
@@ -127,6 +164,10 @@ export default function QuickShareSendPage() {
     if (pollTimerRef.current) {
       clearInterval(pollTimerRef.current);
       pollTimerRef.current = null;
+    }
+    if (countdownTimerRef.current) {
+      clearInterval(countdownTimerRef.current);
+      countdownTimerRef.current = null;
     }
   }, []);
 
@@ -472,13 +513,7 @@ export default function QuickShareSendPage() {
               </div>
 
               <div className="mt-4 text-center">
-                {receiverStatus === "consumed" ? (
-                  <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-4 py-2 text-center">
-                    <p className="text-sm font-medium text-emerald-400">
-                      Receiver downloaded the file successfully!
-                    </p>
-                  </div>
-                ) : isExpired ? (
+                {isExpired ? (
                   <p className="text-sm text-rose-400">
                     Code expired — share a new file
                   </p>
@@ -496,6 +531,33 @@ export default function QuickShareSendPage() {
                   className="text-sm text-[#8B8F98] transition-colors duration-150 hover:text-[#F4F2EC]"
                 >
                   Share another file
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* STATE 4: completed */}
+          {sendState === "completed" && (
+            <div className="flex min-h-52 flex-col items-center justify-center py-4 text-center">
+              <div className="flex h-12 w-12 items-center justify-center rounded-full border border-emerald-500/20 bg-emerald-500/10 text-emerald-400">
+                <CheckCircle2 className="h-6 w-6" />
+              </div>
+
+              <h3 className="mt-4 font-display text-lg font-medium tracking-tight text-[#F4F2EC]">
+                File shared successfully!
+              </h3>
+
+              <p className="mt-1.5 max-w-xs text-sm text-[#8B8F98]">
+                Your recipient has downloaded the file successfully.
+              </p>
+
+              <div className="mt-6">
+                <button
+                  type="button"
+                  onClick={resetSend}
+                  className="rounded-lg border border-[#1B1D22] bg-[#14161B] px-4 py-2 text-xs font-medium text-[#8B8F98] transition-colors duration-150 hover:border-[#800020]/40 hover:text-[#F4F2EC]"
+                >
+                  Send again
                 </button>
               </div>
             </div>
