@@ -4,6 +4,7 @@ import * as React from "react";
 import { useState, useEffect, useRef, useCallback } from "react";
 import Link from "next/link";
 import { CheckCircle2, Loader2, ArrowLeft } from "lucide-react";
+import styles from "./brutalist-input.module.css";
 
 function formatBytes(bytes: number): string {
   if (bytes === 0) return "0 B";
@@ -13,7 +14,8 @@ function formatBytes(bytes: number): string {
   return `${parseFloat((bytes / Math.pow(k, i)).toFixed(1))} ${sizes[i]}`;
 }
 
-const BACKEND = "http://127.0.0.1:8000";
+const BACKEND =
+  process.env.NEXT_PUBLIC_BACKEND_URL || "http://127.0.0.1:8000";
 
 type ReceiveState = "idle" | "checking" | "success";
 
@@ -64,17 +66,18 @@ export default function QuickShareReceivePage() {
       });
 
       if (!res.ok) {
+        const errJson = await res.json().catch(() => null);
         setReceiveState("idle");
-        setError("Invalid or expired code. Check with the sender.");
+        setError(errJson?.detail || "Invalid or expired code. Check with the sender.");
         return;
       }
 
       const data: ClaimResult = await res.json();
       setClaimResult(data);
       setReceiveState("success");
-    } catch {
+    } catch (err) {
       setReceiveState("idle");
-      setError("Invalid or expired code. Check with the sender.");
+      setError(err instanceof Error ? err.message : "Invalid or expired code. Check with the sender.");
     }
   };
 
@@ -92,7 +95,10 @@ export default function QuickShareReceivePage() {
         `${BACKEND}/api/quick-share/download/${codeInput}`
       );
 
-      if (!res.ok) throw new Error("Download failed");
+      if (!res.ok) {
+        const errJson = await res.json().catch(() => null);
+        throw new Error(errJson?.detail || "Download failed. Try again.");
+      }
 
       const blob = await res.blob();
       const url = URL.createObjectURL(blob);
@@ -106,8 +112,8 @@ export default function QuickShareReceivePage() {
 
       setDownloaded(true);
       setTimeout(() => resetReceive(), 3000);
-    } catch {
-      setError("Download failed. Try again.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Download failed. Try again.");
       setReceiveState("idle");
     }
   };
@@ -137,22 +143,27 @@ export default function QuickShareReceivePage() {
         <div className="mt-6">
           {/* STATE 1: idle */}
           {receiveState === "idle" && (
-            <div className="flex min-h-52 flex-col items-center justify-center">
-              <input
-                ref={inputRef}
-                type="text"
-                value={codeInput}
-                onChange={handleCodeChange}
-                onKeyDown={handleKeyDown}
-                maxLength={6}
-                inputMode="numeric"
-                pattern="\d{6}"
-                placeholder="000000"
-                className="w-full border-b-2 border-[#1B1D22] bg-transparent py-4 text-center font-mono text-3xl tracking-[0.4em] text-[#F4F2EC] outline-none transition-colors duration-200 placeholder:text-[#8B8F98]/40 focus:border-[#800020]"
-              />
+            <div className="flex min-h-52 flex-col items-center justify-center pt-8 pb-2">
+              <div className={styles.styledWrapper}>
+                <div className={styles.brutalistContainer}>
+                  <input
+                    ref={inputRef}
+                    type="text"
+                    value={codeInput}
+                    onChange={handleCodeChange}
+                    onKeyDown={handleKeyDown}
+                    maxLength={6}
+                    inputMode="numeric"
+                    pattern="\d{6}"
+                    placeholder="000000"
+                    className={`${styles.brutalistInput} ${styles.smoothType}`}
+                  />
+                  <label className={styles.brutalistLabel}>TRANSFER CODE</label>
+                </div>
+              </div>
 
               {error && (
-                <p className="mt-3 text-sm text-rose-400">{error}</p>
+                <p className="mt-5 text-sm text-rose-400 font-mono">{error}</p>
               )}
 
               <div className="mt-8">

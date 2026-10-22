@@ -1,0 +1,113 @@
+.styledWrapper {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 100%;
+}
+
+.brutalistContainer {
+  position: relative;
+  width: 280px;
+  max-width: 100%;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+}
+
+.brutalistInput {
+  width: 100%;
+  padding: 16px 14px;
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: 0.3em;
+  text-align: center;
+  color: #F4F2EC;
+  background-color: #050608;
+  border: 3px solid #1B1D22;
+  position: relative;
+  overflow: hidden;
+  border-radius: 0;
+  outline: none;
+  transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+  box-shadow: 5px 5px 0 #000000, 10px 10px 0 #800020;
+  font-family: inherit;
+}
+
+@keyframes glitch {
+  0% {
+    transform: translate(0);
+  }
+  20% {
+    transform: translate(-2px, 2px);
+  }
+  40% {
+    transform: translate(-2px, -2px);
+  }
+  60% {
+    transform: translate(2px, 2px);
+  }
+  80% {
+    transform: translate(2px, -2px);
+  }
+  100% {
+    transform: translate(0);
+  }
+}
+
+@keyframes focusPulse {
+  0%,
+  100% {
+    border-color: #1B1D22;
+    box-shadow: 5px 5px 0 #000000, 10px 10px 0 #800020;
+  }
+  50% {
+    border-color: #800020;
+    box-shadow: 5px 5px 0 #000000, 12px 12px 0 #DC2626;
+  }
+}
+
+.brutalistInput:focus {
+  animation: focusPulse 4s cubic-bezier(0.25, 0.8, 0.25, 1) infinite;
+  border-color: #800020;
+}
+
+.brutalistLabel {
+  position: absolute;
+  left: -3px;
+  top: -35px;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #F4F2EC;
+  background-color: #050608;
+  border: 2px solid #1B1D22;
+  padding: 5px 10px;
+  transform: rotate(-1deg);
+  z-index: 1;
+  transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+  box-shadow: 2px 2px 0 #000000;
+  text-transform: uppercase;
+  pointer-events: none;
+  user-select: none;
+}
+
+.brutalistInput:focus + .brutalistLabel {
+  transform: rotate(0deg) scale(1.05);
+  background-color: #800020;
+  border-color: #800020;
+  color: #FFFFFF;
+  box-shadow: 3px 3px 0 #000000;
+}
+
+.smoothType {
+  position: relative;
+  overflow: hidden;
+}
+
+.brutalistInput::placeholder {
+  color: rgba(139, 143, 152, 0.4);
+  letter-spacing: 0.3em;
+  transition: color 0.3s ease;
+}
+
+.brutalistInput:focus::placeholder {
+  color: transparent;
+}
