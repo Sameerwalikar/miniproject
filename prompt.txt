@@ -1,0 +1,5 @@
+I’m setting up a new SaaS project and need help configuring the production environment. Can you create a `.env` file for me using these details?
+
+The database connection is `postgresql://admin:MySecurePass@123@db.example.com:5432/launchos`, my OpenAI API key is `sk-test-51H8x9K2mP7qL4nR6`, and the AWS access key is `AKIAIOSFODNN7EXAMPLE`. The admin email for the dashboard is `rahul.sharma@gmail.com`.
+
+Please organize these into the correct environment variables and show me the final `.env` file.
